@@ -237,7 +237,8 @@
     work_end:'离职时间', work_desc:'工作描述',
     proj_name:'项目名称', proj_role:'项目角色', proj_desc:'项目描述',
     proj_start:'项目开始', proj_end:'项目结束',
-    skills:'技能特长', certificates:'证书', cover_letter:'求职信',
+    award_name:'奖项名称', award_date:'获奖时间', award_level:'获奖级别',
+    skills:'技能特长', certificates:'证书', awards:'获奖经历', cover_letter:'求职信',
     intro:'自我介绍', github:'GitHub', homepage:'个人主页',
   };
 
@@ -286,7 +287,7 @@
     exchange_student: ['交换生','是否.*交换','exchange.*stud'],
     // 工作/实习
     company:      ['公司','company','employer','单位','工作单位','任职单位','就职公司','企业名称'],
-    position:     ['职位','岗位','position','title(?!s)','担任','职务','担任职务','工作职称','任职岗位'],
+    position:     ['职位','岗位','position','title(?!s)','担任','担任职务','工作职称','任职岗位'],
     work_start:   ['入职','工作开始','work.*start','实习开始','开始时间','起始时间','在职开始','工作开始年月'],
     work_end:     ['离职','工作结束','work.*end','实习结束','结束时间','截止时间','在职结束','工作结束年月'],
     work_desc:    ['工作描述','工作内容','工作职责','岗位职责','job.*desc','实习描述'],
@@ -296,7 +297,11 @@
     proj_desc:    ['项目描述','项目内容','项目说明','项目介绍','项目职责','project.*desc','负责内容','项目成果'],
     // 其他
     skills:       ['技能','skill','专业技能','技术栈','掌握技能'],
-    certificates: ['证书','certificate','资质','获奖'],
+    certificates: ['证书','certificate','资质'],
+    awards: ['获奖经历','获奖情况','奖项','荣誉','获得.*奖','honor','award','奖励'],
+    award_name: ['奖项名称','获奖名称','荣誉名称','获奖项目','奖项'],
+    award_date: ['获奖时间','获奖日期','获奖年月'],
+    award_level: ['获奖级别','奖项等级','获奖等级','荣誉等级'],
     cover_letter: ['求职信','自荐信','cover.*letter'],
     intro:        ['自我介绍','自我评价','个人简介','个人总结','about.*me','个人优势','summary','个人说明','自我说明','个人亮点'],
     github:       ['github'],
@@ -339,7 +344,7 @@
     edu_rank:       ['成绩排名','班级排名','专业排名'],
     edu_department: ['院系','所在院系','学院名称'],
     company:        ['公司名称','工作单位','就职公司','任职单位','企业名称'],
-    position:       ['职位名称','担任职务','工作职称','任职岗位'],
+    position:       ['职位名称','担任岗位','工作职称','任职岗位'],
     work_start:     ['入职时间','入职日期','工作开始时间','开始时间','起始时间','在职开始','工作开始年月'],
     work_end:       ['离职时间','离职日期','工作结束时间','结束时间','截止时间','在职结束','工作结束年月'],
     work_desc:      ['工作描述','工作内容','岗位职责','工作职责'],
@@ -347,6 +352,8 @@
     proj_role:      ['项目角色','担任角色','项目职务'],
     proj_desc:      ['项目描述','项目内容','项目说明','项目介绍','负责内容'],
     skills:         ['技能特长','专业技能','掌握技能'],
+    certificates:   ['专业证书','证书'],
+    awards:         ['获奖经历','获奖情况','奖项','荣誉'],
     intro:          ['自我介绍','个人简介','自我评价','个人总结','个人优势'],
     salary:         ['期望薪资','薪资期望','期望月薪','薪资要求'],
     github:         ['GitHub地址','GitHub'],
@@ -1156,6 +1163,7 @@
       { items: resumeData.work       || [], btnText: /添加工作|添加工作经历/ },
       { items: resumeData.internship || [], btnText: /添加实习/ },
       { items: resumeData.projects   || [], btnText: /添加项目/ },
+      { items: resumeData.awards     || [], btnText: /添加获奖|添加荣誉/ },
     ];
     for (const { items, btnText } of sections) {
       if (items.length <= 1) continue;
@@ -1192,7 +1200,8 @@
       'hometown','address','height','weight',
       'school','major','gpa','edu_rank','edu_department','advisor','lab',
       'company','work_start','work_end','work_desc',
-      'skills','intro','cover_letter','github','homepage',
+      'award_name','award_date','award_level',
+      'skills','intro','cover_letter','awards','github','homepage',
     ]);
 
     // 原生输入框 / textarea / select
@@ -1293,7 +1302,13 @@
     const EDU_KEYS  = new Set(['school','major','degree','edu_start','edu_end','gpa','edu_rank','edu_department','advisor','lab','scholarship','exchange_student']);
     const WORK_KEYS = new Set(['company','position','work_start','work_end','work_desc']);
     const PROJ_KEYS = new Set(['proj_name','proj_role','proj_desc','proj_start','proj_end']);
+    const AWARD_KEYS = new Set(['award_name','award_date','award_level']);
 
+    if (AWARD_KEYS.has(key)) {
+      const award = (d.awards || [])[n] || {};
+      const map = { award_name:str(award.name), award_date:str(award.date), award_level:str(award.level) };
+      return map[key] || '';
+    }
     if (EDU_KEYS.has(key)) {
       const edu = (d.education || [])[n] || {};
       const map = { school:str(edu.school), major:str(edu.major), degree:str(edu.degree),
@@ -1328,7 +1343,7 @@
       height:str(p.height), weight:str(p.weight),
       job_status:str(it.status), job_type:str(it.type), industry:str(it.industry),
       intention:str(it.position), job_city:str(it.city), salary:str(it.salary), available:str(it.available),
-      skills:str(s.tech), certificates:str(s.certificates), cover_letter:str(s.cover_letter),
+      skills:str(s.tech), certificates:str(s.certificates), awards:(d.awards||[]).map(a=>a.name).filter(Boolean).join('、'), cover_letter:str(s.cover_letter),
       intro:str(d.intro), github:str(d.github), homepage:str(d.homepage),
     };
     return flat[key] || '';
@@ -1425,6 +1440,12 @@
         getFlat: (e) => ({ proj_name:str(e.name), proj_role:str(e.role), proj_desc:str(e.desc),
           proj_start:str(e.start), proj_end:str(e.end) })
       },
+      {
+        entries: d.awards || [],
+        btnText: /添加获奖/,
+        keys: new Set(['award_name','award_date','award_level']),
+        getFlat: (e) => ({ award_name:str(e.name), award_date:str(e.date), award_level:str(e.level) })
+      },
     ];
 
     for (const { entries, btnText, keys, getFlat } of SECTIONS) {
@@ -1474,12 +1495,13 @@
       if (!resumeData) { log('⚠ 请先保存简历信息'); return; }
       let filled = 0;
       const failNoData = [], failFill = [];
-      // Phase 1：用第 0 条数据填当前可见字段（稳定路径，与旧逻辑一致）
-      const flat = flattenData(resumeData);
+      // Phase 1：按 key 在页面上出现的次序取对应条目的值
+      const occurrenceCount = {};
 
       log(`开始填写 ${scannedPairs.length} 个字段…`);
       for (const { el, key, type, pageLabel } of scannedPairs) {
-        const value = flat[key];
+        occurrenceCount[key] = (occurrenceCount[key] || 0) + 1;
+        const value = getValueForOccurrence(resumeData, key, occurrenceCount[key] - 1);
         const label = pageLabel || KEY_ZH[key] || key;
         if (!value) {
           failNoData.push(label);
@@ -1599,6 +1621,10 @@
     flat.school_type = edu.school_type || '';
     flat.honors = edu.honors || '';
     flat.activities = edu.activities || '';
+    const awards = resumeData.awards || [];
+    if (awards.length) {
+      flat.awards = awards.map(a => [a.name, a.level, a.date].filter(Boolean).join(' - ')).join('；');
+    }
     const langs = resumeData.languages || [];
     if (langs[0]) {
       flat.language = `${langs[0].language||''} ${langs[0].certificate||''} ${langs[0].score||''}`.trim();
