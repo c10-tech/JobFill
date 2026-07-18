@@ -744,6 +744,8 @@
     return true;
   }
 
+  const CHAR_OVERLAP_THRESHOLD = 0.6;
+
   function charOverlap(a, b) {
     if (!a || !b) return 0;
     const setA = new Set(a);
@@ -762,7 +764,7 @@
     if (!match) {
       match = [...el.options].find(o => {
         const t = o.text.trim();
-        return t.length > 0 && charOverlap(v, t) >= 0.6;
+        return t.length > 0 && charOverlap(v, t) >= CHAR_OVERLAP_THRESHOLD;
       });
     }
     if (match) {
@@ -812,7 +814,7 @@
     // 第4轮：字符重叠 ≥ 60%
     for (const o of optEls) {
       const t = o.textContent.trim();
-      if (t.length > 0 && charOverlap(v, t) >= 0.6) return o;
+      if (t.length > 0 && charOverlap(v, t) >= CHAR_OVERLAP_THRESHOLD) return o;
     }
     return null;
   }
@@ -1580,8 +1582,12 @@
       if (!fillAborted) filled += await fillAdditionalEntries(resumeData);
 
       hideStopBtn();
-      clearLog();
-      log(`✅ 已填写 ${filled} / ${scannedPairs.length} 个字段`);
+      if (fillAborted) {
+        log(`已中止，已填写 ${filled} 个字段`);
+      } else {
+        clearLog();
+        log(`✅ 已填写 ${filled} / ${scannedPairs.length} 个字段`);
+      }
       if (failNoData.length) {
         log(`─────────────────`);
         log(`📋 ${failNoData.length} 个字段简历无数据（未填）：`);
