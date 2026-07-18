@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0
+
+### Bug 4: 奖项字段全部合并为一个字符串问题
+
+- **根因**：`MATCHERS.awards` 包含 `奖项`、`荣誉` 等泛关键词，拦截了应匹配 `award_name`/`award_level` 的字段
+- **修复**：从 `MATCHERS.awards` 和 `FUZZY_LABELS.awards` 中移除 `奖项`、`荣誉`，使其仅有 `获奖经历`/`获奖情况` 等整体文本域匹配
+
+### Bug 5: 获奖级别省部级 ↔ 省区级匹配失败
+
+- **新增** `charOverlap` 函数，计算两字符串的字符重叠比例
+- **修复**：`fillSelect` 和 `findMatchingOption` 各添加第 4 轮匹配（字符重叠 ≥ 60%），兜住近义词变体
+
+### Bug 6: 示例数据污染用户存储
+
+- **修复**：`options.js init()` 移除自动加载示例数据 fallback，新用户直接显示空表单
+- 仍可通过导入拖放区手动导入示例数据
+
+### Bug 7: Phase 2 无限循环（React 表单重绘丢失标记）
+
+- **根因**：北森等 React 表单在点击"添加"后全量重绘 DOM，抹掉 `__rf_filled__` class，Phase 2 每轮都把已有字段重新填一遍
+- **修复**：点击"添加"前快照当前匹配元素引用（`beforeAdd` Set），只填新增字段
+- **安全上限**：每个 section 最多执行 20 次添加操作
+
 ## 1.1.0
 
 ### Bug 1: 实习经历重复填写 + 职务字段误匹配

@@ -314,7 +314,7 @@
     // 其他
     skills:       ['技能','skill','专业技能','技术栈','掌握技能'],
     certificates: ['证书','certificate','资质'],
-    awards: ['获奖经历','获奖情况','奖项','荣誉','获得.*奖','honor','award','奖励'],
+    awards: ['获奖经历','获奖情况','获得.*奖','honor','award','奖励'],
     award_name: ['奖项名称','获奖名称','荣誉名称','获奖项目','奖项'],
     award_date: ['获奖时间','获奖日期','获奖年月'],
     award_level: ['获奖级别','奖项等级','获奖等级','荣誉等级'],
@@ -369,7 +369,7 @@
     proj_desc:      ['项目描述','项目内容','项目说明','项目介绍','负责内容'],
     skills:         ['技能特长','专业技能','掌握技能'],
     certificates:   ['专业证书','证书'],
-    awards:         ['获奖经历','获奖情况','奖项','荣誉'],
+    awards:         ['获奖经历','获奖情况'],
     intro:          ['自我介绍','个人简介','自我评价','个人总结','个人优势'],
     salary:         ['期望薪资','薪资期望','期望月薪','薪资要求'],
     github:         ['GitHub地址','GitHub'],
@@ -744,12 +744,27 @@
     return true;
   }
 
+  function charOverlap(a, b) {
+    if (!a || !b) return 0;
+    const setA = new Set(a);
+    const setB = new Set(b);
+    let common = 0;
+    for (const ch of setA) if (setB.has(ch)) common++;
+    return common / Math.max(setA.size, setB.size);
+  }
+
   function fillSelect(el, value, key) {
     const v = String(value).trim();
-    const match =
+    let match =
       [...el.options].find(o => o.text.trim() === v || o.value === v) ||
       [...el.options].find(o => o.text.trim().includes(v) || o.value.includes(v)) ||
       [...el.options].find(o => v.includes(o.text.trim()) && o.text.trim().length > 0);
+    if (!match) {
+      match = [...el.options].find(o => {
+        const t = o.text.trim();
+        return t.length > 0 && charOverlap(v, t) >= 0.6;
+      });
+    }
     if (match) {
       el.value = match.value;
       ['change', 'input'].forEach(e => el.dispatchEvent(new Event(e, { bubbles: true })));
@@ -793,6 +808,11 @@
     for (const o of optEls) {
       const t = o.textContent.trim();
       if (v.includes(t) && t.length > 0) return o;
+    }
+    // 第4轮：字符重叠 ≥ 60%
+    for (const o of optEls) {
+      const t = o.textContent.trim();
+      if (t.length > 0 && charOverlap(v, t) >= 0.6) return o;
     }
     return null;
   }
@@ -1466,23 +1486,43 @@
 
     for (const { entries, btnText, keys, getFlat } of SECTIONS) {
       if (fillAborted) break;
+      let addedOk = 0;
       for (let i = 1; i < entries.length; i++) {
         if (fillAborted) break;
+        // 安全上限：最多添加 20 行（即使数据有 50 条也停）
+        if (addedOk >= 20) { log(`⚠ 添加已达安全上限（20次），不再继续`); break; }
+
         const addBtn = [...document.querySelectorAll('button,a,span,div')]
           .find(el => !el.closest('#__rf_panel__') && btnText.test(el.textContent.trim()));
         if (!addBtn) continue;
+
+        // 快照：记录当前所有匹配本 section 的元素（引用级别，React 复用元素时有效）
+        const beforeAdd = new Set();
+        for (const el of document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=file]):not([type=checkbox]):not([type=radio]),textarea,select')) {
+          if (!keys.has(matchKey(getHint(el)))) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          beforeAdd.add(el);
+        }
+        for (const el of getCustomSelects()) {
+          if (!keys.has(matchKey(getHint(el)))) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          beforeAdd.add(el);
+        }
 
         log(`➕ 添加第 ${i + 1} 条经历…`);
         addBtn.click();
         await sleep(700);
 
-        // 扫描所有未填字段，取属于本 section 的
+        // 只取点添加后新出现的字段
         const entryFlat = getFlat(entries[i]);
         const candidates = [
           ...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=file]):not([type=checkbox]):not([type=radio]),textarea,select'),
           ...getCustomSelects()
         ].filter(el => {
           if (el.closest('#__rf_panel__')) return false;
+          if (beforeAdd.has(el)) return false;          // 跳过添加前就存在的字段
           if (el.classList.contains('__rf_filled__')) return false;
           const r = el.getBoundingClientRect();
           return r.width > 0 || r.height > 0;
@@ -1503,6 +1543,7 @@
           const ok = await fillOneField(el, value, type, label);
           if (ok) extraFilled++;
         }
+        addedOk++;
       }
     }
     return extraFilled;
