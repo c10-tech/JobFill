@@ -18,6 +18,7 @@
     <div id="__rf_body__">
       <button id="__rf_scan__">🔍 扫描字段</button>
       <button id="__rf_fill__" disabled>✅ 开始填写</button>
+      <button id="__rf_stop__" style="display:none;background:#e53e3e;color:#fff">🛑 停止</button>
       <button id="__rf_jd_extract__" style="display:none">📋 提取 JD</button>
       <button id="__rf_ai_fill__" style="display:none">🤖 AI 填写</button>
       <button id="__rf_clear_hl__" style="display:none">🧹 清除高亮</button>
@@ -203,6 +204,21 @@
     trigger.style.top = 'auto';
     trigger.style.display = '';
   });
+
+  // ===== 停止填写标志 =====
+  let fillAborted = false;
+
+  document.getElementById('__rf_stop__').addEventListener('click', () => {
+    fillAborted = true;
+    log('🛑 正在停止…');
+  });
+
+  function showStopBtn() {
+    document.getElementById('__rf_stop__').style.display = '';
+  }
+  function hideStopBtn() {
+    document.getElementById('__rf_stop__').style.display = 'none';
+  }
 
   // ===== 清除高亮 =====
   document.getElementById('__rf_clear_hl__').addEventListener('click', () => {
@@ -1449,7 +1465,9 @@
     ];
 
     for (const { entries, btnText, keys, getFlat } of SECTIONS) {
+      if (fillAborted) break;
       for (let i = 1; i < entries.length; i++) {
+        if (fillAborted) break;
         const addBtn = [...document.querySelectorAll('button,a,span,div')]
           .find(el => !el.closest('#__rf_panel__') && btnText.test(el.textContent.trim()));
         if (!addBtn) continue;
@@ -1471,6 +1489,7 @@
         });
 
         for (const el of candidates) {
+          if (fillAborted) break;
           const hint = getHint(el);
           const key = matchKey(hint);
           if (!key || !keys.has(key)) continue;
@@ -1493,6 +1512,8 @@
   document.getElementById('__rf_fill__').addEventListener('click', () => {
     chrome.storage.local.get('resumeData', async ({ resumeData }) => {
       if (!resumeData) { log('⚠ 请先保存简历信息'); return; }
+      fillAborted = false;
+      showStopBtn();
       let filled = 0;
       const failNoData = [], failFill = [];
       // Phase 1：按 key 在页面上出现的次序取对应条目的值
@@ -1500,6 +1521,7 @@
 
       log(`开始填写 ${scannedPairs.length} 个字段…`);
       for (const { el, key, type, pageLabel } of scannedPairs) {
+        if (fillAborted) { log('🛑 已停止'); break; }
         occurrenceCount[key] = (occurrenceCount[key] || 0) + 1;
         const value = getValueForOccurrence(resumeData, key, occurrenceCount[key] - 1);
         const label = pageLabel || KEY_ZH[key] || key;
@@ -1514,8 +1536,9 @@
       }
 
       // Phase 2：补充第 1、2... 条经历（点添加按钮 → 填新出现的空字段）
-      filled += await fillAdditionalEntries(resumeData);
+      if (!fillAborted) filled += await fillAdditionalEntries(resumeData);
 
+      hideStopBtn();
       clearLog();
       log(`✅ 已填写 ${filled} / ${scannedPairs.length} 个字段`);
       if (failNoData.length) {
@@ -1658,6 +1681,7 @@
 
     log(`AI 返回 ${pairs.length} 个字段，开始填写…`);
     for (const { token, value, label: aiLabel } of pairs) {
+      if (fillAborted) { log('🛑 已停止'); break; }
       if (!token || value === undefined || value === null || value === '') continue;
       const el = document.querySelector(`[data-rf-token="${token}"]`);
       if (!el) continue;
@@ -1777,12 +1801,16 @@
 
       if (response.error) throw new Error(response.error);
 
+      fillAborted = false;
+      showStopBtn();
       const filled = await applyAIResult(response.text, elementDict);
+      hideStopBtn();
       clearLog();
       log(`✅ AI 已填写 ${filled} 个字段`);
       log('蓝色=已填写，请检查后提交！');
 
     } catch (err) {
+      hideStopBtn();
       log(`❌ AI 填写失败: ${err.message}`);
       if (err.message.includes('401') || err.message.includes('Unauthorized')) log('  → API Key 无效或已过期');
       else if (err.message.includes('429')) log('  → 请求频率限制或余额不足');
