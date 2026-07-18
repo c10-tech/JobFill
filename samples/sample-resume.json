@@ -60,6 +60,23 @@
     }
   ],
   "work": [],
+  "awards": [
+    {
+      "name": "国家奖学金",
+      "date": "2023-10",
+      "level": "国家级"
+    },
+    {
+      "name": "ICPC 亚洲区域赛银奖",
+      "date": "2023-11",
+      "level": "国家级"
+    },
+    {
+      "name": "复旦大学优秀学生干部",
+      "date": "2024-06",
+      "level": "校级"
+    }
+  ],
   "projects": [
     {
       "name": "JobFill — 简历一键填写 Chrome 插件",

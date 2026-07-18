@@ -75,6 +75,19 @@ function workTemplate(d = {}) {
   return internTemplate(d); // 结构相同
 }
 
+function awardTemplate(d = {}) {
+  return `
+  <div class="grid g3">
+    <div class="field"><label>奖项名称</label><input data-key="name" value="${d.name||''}" placeholder="国家奖学金"/></div>
+    <div class="field"><label>获奖时间</label><input data-key="date" value="${d.date||''}" placeholder="2023-10"/></div>
+    <div class="field"><label>获奖级别</label>
+      <select data-key="level">
+        ${['','国家级','省部级','市级','校级','院级'].map(v=>`<option${v===d.level?' selected':''}>${v}</option>`).join('')}
+      </select>
+    </div>
+  </div>`;
+}
+
 function projTemplate(d = {}) {
   return `
   <div class="grid g2">
@@ -151,6 +164,7 @@ function getLabelFn(type) {
     intern: (d, i) => `第 ${i+1} 条 · ${d.company||''}  ${d.position||''}`,
     work:   (d, i) => `第 ${i+1} 条 · ${d.company||''}  ${d.position||''}`,
     proj:   (d, i) => `第 ${i+1} 条 · ${d.name||''}`,
+    award:  (d, i) => `第 ${i+1} 条 · ${d.name||''}（${d.level||''}）`,
     lang:   (d, i) => `第 ${i+1} 条 · ${d.language||''}  ${d.certificate||''}`,
     paper:  (d, i) => `第 ${i+1} 条 · ${(d.title||'').slice(0,30)}...`,
   };
@@ -185,6 +199,7 @@ function collectAll() {
     education:   [...document.querySelectorAll('#edu-list .multi-item')].map(collectItem),
     internship:  [...document.querySelectorAll('#intern-list .multi-item')].map(collectItem),
     work:        [...document.querySelectorAll('#work-list .multi-item')].map(collectItem),
+    awards:      [...document.querySelectorAll('#award-list .multi-item')].map(collectItem),
     projects:    [...document.querySelectorAll('#proj-list .multi-item')].map(collectItem),
     skills: {
       tech: v('s_tech'), workplace: v('s_workplace'), interests: v('s_interests'),
@@ -253,6 +268,7 @@ function fillForm(data) {
   renderList('intern-list', data.internship, internTemplate, getLabelFn('intern'));
   renderList('work-list',   data.work,       workTemplate,  getLabelFn('work'));
   renderList('proj-list',   data.projects,   projTemplate,  getLabelFn('proj'));
+  renderList('award-list',  data.awards,     awardTemplate, getLabelFn('award'));
   renderList('lang-list',   data.languages,  langTemplate,  getLabelFn('lang'));
   renderList('paper-list',  data.papers,     paperTemplate, getLabelFn('paper'));
   if (data.customFields) renderCustomFields(data.customFields);
@@ -300,6 +316,7 @@ const addConfigs = [
   { btn: 'intern-add', list: 'intern-list', tpl: internTemplate,label: getLabelFn('intern'),def: {} },
   { btn: 'work-add',   list: 'work-list',   tpl: workTemplate,  label: getLabelFn('work'),  def: {} },
   { btn: 'proj-add',   list: 'proj-list',   tpl: projTemplate,  label: getLabelFn('proj'),  def: {} },
+  { btn: 'award-add',  list: 'award-list',  tpl: awardTemplate, label: getLabelFn('award'), def: {} },
   { btn: 'lang-add',   list: 'lang-list',   tpl: langTemplate,  label: getLabelFn('lang'),  def: {} },
   { btn: 'paper-add',  list: 'paper-list',  tpl: paperTemplate, label: getLabelFn('paper'), def: {} },
 ];
@@ -392,6 +409,14 @@ document.getElementById('btn-export-md').addEventListener('click', () => {
       lines.push('');
     });
   });
+
+  if (d.awards?.length) {
+    lines.push('## 获奖经历');
+    d.awards.forEach(e => {
+      lines.push(`- ${e.name || ''}${e.level ? `（${e.level}）` : ''}${e.date ? `　${e.date}` : ''}`);
+    });
+    lines.push('');
+  }
 
   if (d.projects?.length) {
     lines.push('## 项目经历');
@@ -607,7 +632,7 @@ async function extractDocxText(file) {
 function parseResumeText(text) {
   const data = {
     personal: {}, intention: {}, education: [], internship: [], work: [],
-    projects: [], skills: {}, languages: [], papers: [], intro: '',
+    awards: [], projects: [], skills: {}, languages: [], papers: [], intro: '',
     github: '', homepage: '', family: '', customFields: []
   };
 
@@ -633,13 +658,14 @@ function parseResumeText(text) {
 
   const lines = text.split(/\r?\n/);
   let section = 'personal';
-  let currentEdu = null, currentIntern = null, currentWork = null, currentProj = null;
+  let currentEdu = null, currentIntern = null, currentWork = null, currentProj = null, currentAward = null;
 
   function flush() {
     if (currentEdu) { data.education.push(currentEdu); currentEdu = null; }
     if (currentIntern) { data.internship.push(currentIntern); currentIntern = null; }
     if (currentWork) { data.work.push(currentWork); currentWork = null; }
     if (currentProj) { data.projects.push(currentProj); currentProj = null; }
+    if (currentAward) { data.awards.push(currentAward); currentAward = null; }
   }
 
   function setField(label, value) {
@@ -657,6 +683,11 @@ function parseResumeText(text) {
         'GPA':'gpa','排名':'rank','荣誉':'honors','课外活动':'activities',
         '研究方向':'research','毕业论文':'thesis','院校类型':'school_type'};
       if (eduMap[l]) { currentEdu[eduMap[l]] = value; return; }
+    }
+    // 获奖字段
+    if (currentAward) {
+      const awardMap = {'时间':'date','获奖时间':'date','级别':'level','获奖级别':'level','颁发机构':'issuing_org'};
+      if (awardMap[l]) { currentAward[awardMap[l]] = value; return; }
     }
     // 实习字段
     if (currentIntern) {
@@ -686,6 +717,7 @@ function parseResumeText(text) {
       else if (/实习|工作经历|工作经验/.test(title)) section = 'internship';
       else if (/全职|工作/.test(title)) section = 'work';
       else if (/项目/.test(title)) section = 'projects';
+      else if (/获奖|荣誉|奖项/.test(title)) section = 'awards';
       else if (/技能|专长/.test(title)) section = 'skills';
       else if (/外语|语言能力/.test(title)) section = 'languages';
       else if (/论文|成果|发表/.test(title)) section = 'papers';
@@ -707,6 +739,12 @@ function parseResumeText(text) {
       const parts = line.replace(/^###\s+/, '').split(/[—\-–]/);
       if (section === 'internship') currentIntern = { company: parts[0].trim(), position: (parts[1]||'').trim(), start:'', end:'', desc:'' };
       else currentWork = { company: parts[0].trim(), position: (parts[1]||'').trim(), start:'', end:'', desc:'' };
+      continue;
+    }
+    if (section === 'awards' && line.match(/^###\s+/)) {
+      flush();
+      const name = line.replace(/^###\s+/, '').trim();
+      currentAward = { name, date: '', level: '' };
       continue;
     }
     if (section === 'projects' && line.match(/^###\s+/)) {
@@ -870,7 +908,7 @@ async function extractPdfText(file) {
 // ===== 自定义字段（Issue 3）=====
 const SECTION_CARD_IDS = {
   personal:'sec-personal', intention:'sec-intention', education:'sec-education',
-  internship:'sec-internship', work:'sec-work', projects:'sec-projects',
+  internship:'sec-internship', work:'sec-work', projects:'sec-projects', awards:'sec-awards',
   skills:'sec-skills', languages:'sec-languages', papers:'sec-papers',
   intro:'sec-intro', family:'sec-family',
 };
@@ -928,7 +966,7 @@ function updateNavCounts() {
   const sections = [
     ['personal','sec-personal'],['intention','sec-intention'],['education','sec-education'],
     ['internship','sec-internship'],['work','sec-work'],['projects','sec-projects'],
-    ['skills','sec-skills'],['languages','sec-languages'],['papers','sec-papers'],
+    ['awards','sec-awards'],['skills','sec-skills'],['languages','sec-languages'],['papers','sec-papers'],
     ['intro','sec-intro'],['family','sec-family'],
   ];
   let totalFilled = 0, totalCount = 0;
@@ -1014,6 +1052,11 @@ function resumeToMD(d) {
     lines.push(`\n## 工作 — ${e.company||''} · ${e.position||''}`);
     if (e.start||e.end) lines.push(`${e.start||''}～${e.end||''}`);
     if (e.desc) lines.push(e.desc);
+  });
+
+  (d.awards||[]).forEach(e => {
+    lines.push(`\n## 获奖 — ${e.name||''} ${e.level||''}`);
+    if (e.date) lines.push(e.date);
   });
 
   (d.projects||[]).forEach(e => {

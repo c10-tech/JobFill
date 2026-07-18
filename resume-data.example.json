@@ -60,6 +60,18 @@
     }
   ],
   "internship": [],
+  "awards": [
+    {
+      "name": "国家奖学金",
+      "date": "2023-10",
+      "level": "国家级"
+    },
+    {
+      "name": "ACM-ICPC 区域赛银奖",
+      "date": "2022-11",
+      "level": "国家级"
+    }
+  ],
   "projects": [
     {
       "name": "个人博客系统",

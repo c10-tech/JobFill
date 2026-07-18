@@ -177,6 +177,7 @@ education: [{ school, major, degree, start, end, school_type, gpa, rank, honors,
 internship: [{ company, position, start, end, location, salary, desc }]
 work: [{ company, position, start, end, location, salary, desc }]
 projects: [{ name, role, start, end, url, team_size, desc }]
+awards: [{ name, date, level }]
 skills: { tech, workplace, interests, career_plan, certificates, cover_letter }
 languages: [{ language, certificate, exam_date, score, speaking, writing }]
 papers: [{ title, journal, author_rank, status, url }]
